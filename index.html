@@ -630,47 +630,56 @@ render();
 <script type="module" id="agenda-app">
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 const db=createClient('https://lsvfgknxxbhpsgptfxwt.supabase.co','sb_publishable_EOu9Iteyr3zDCkWOMGzSUA_-6SM04ZM',{auth:{storage:sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-const APP='mon-univers-agenda',OWNER_ORIGINS=['https://univers.rodolphetorrestirado.com','https://www.univers.rodolphetorrestirado.com'];
+const APP='mon-univers-agenda',OWNER_ORIGINS=['https://mon-univers.rodolphetorrestirado.com','https://www.mon-univers.rodolphetorrestirado.com'];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user=null,agendas=[],centralBirthdays=[],externalCalendarEvents=[],calendarAuthorizationRequired=[],activeId='all',busy=false,autoSaveTimer=null,autoSavePromise=null,autoSaveDirty=false,autoSaveRevision=0,autoSaveLastError='';
 async function requestParentSession(){
  if(window.parent===window)return null;
+ let parentOrigin='';try{parentOrigin=new URL(document.referrer).origin;}catch{return null;}
+ if(!OWNER_ORIGINS.includes(parentOrigin))return null;
+ const nonce=crypto.randomUUID();
  return await new Promise(resolve=>{
-  const nonce=crypto.randomUUID();let done=false;
-  const finish=v=>{if(done)return;done=true;clearTimeout(timer);removeEventListener('message',listener);resolve(v)};
-  const listener=e=>{if(e.source!==window.parent||!OWNER_ORIGINS.includes(e.origin))return;const d=e.data||{};if(d.nonce!==nonce||d.app!==APP)return;if(d.type==='MU_CENTRAL_APP_SESSION_RESPONSE'&&d.token_hash&&d.otp_type==='magiclink')finish(d.token_hash);else if(d.type==='MU_CENTRAL_APP_SESSION_ERROR')finish(null)};
-  addEventListener('message',listener);const timer=setTimeout(()=>finish(null),12000);
-  OWNER_ORIGINS.forEach(origin=>window.parent.postMessage({type:'MU_CENTRAL_APP_SESSION_REQUEST',nonce,app:APP},origin));
+  let settled=false;
+  const finish=value=>{if(settled)return;settled=true;removeEventListener('message',listener);resolve(value);};
+  const listener=e=>{
+   if(e.source!==window.parent||e.origin!==parentOrigin)return;
+   const d=e.data||{};if(d.nonce!==nonce||d.app!==APP)return;
+   if(d.type==='MU_CENTRAL_APP_SESSION_RESPONSE'&&d.session?.access_token&&d.session?.refresh_token)finish(d.session);
+   else if(d.type==='MU_CENTRAL_APP_SESSION_ERROR')finish(null);
+  };
+  addEventListener('message',listener);
+  window.parent.postMessage({type:'MU_CENTRAL_APP_SESSION_REQUEST',nonce,app:APP},parentOrigin);
  });
 }
 async function getUser(){
  let session=null;
  const params=new URLSearchParams(location.hash.slice(1));
  const tokenHash=params.get('token_hash'),tokenType=params.get('type');
- if(tokenHash&&tokenType==='magiclink'){
+ if(window.parent!==window){
+  const transferred=await requestParentSession();
+  if(transferred?.access_token&&transferred?.refresh_token){
+   const applied=await db.auth.setSession({access_token:transferred.access_token,refresh_token:transferred.refresh_token});
+   if(applied.error)throw applied.error;
+   session=applied.data.session;
+  }
+ }
+ if(!session?.user&&tokenHash&&tokenType==='magiclink'){
   history.replaceState(null,'',location.pathname+location.search);
   const verified=await db.auth.verifyOtp({token_hash:tokenHash,type:'magiclink'});
   if(verified.error)throw verified.error;
   session=verified.data.session;
- }else{
+ }
+ if(!session?.user){
   const current=await db.auth.getSession();
   if(current.error)throw current.error;
   session=current.data.session;
  }
- if(!session?.user&&window.parent!==window){
-  const hash=await requestParentSession();
-  if(hash){
-   const verified=await db.auth.verifyOtp({token_hash:hash,type:'magiclink'});
-   if(verified.error)throw verified.error;
-   session=verified.data.session;
-  }
- }
  if(!session?.user){
   if(window.parent===window){
-   location.replace('https://www.univers.rodolphetorrestirado.com/agenda-sso.html');
+   location.replace('https://mon-univers.rodolphetorrestirado.com/agenda-sso.html');
    return null;
   }
-  throw new Error('Connexion centrale indisponible.');
+  throw new Error('La session centrale Mon Univers est indisponible.');
  }
  const access=await db.from('app_access').select('access_level,managed_apps!inner(slug)').eq('user_id',session.user.id).eq('managed_apps.slug',APP).limit(1).maybeSingle();
  if(access.error)throw access.error;
