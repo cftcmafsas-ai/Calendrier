@@ -630,7 +630,7 @@ render();
 <script type="module" id="agenda-app">
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 const db=createClient('https://lsvfgknxxbhpsgptfxwt.supabase.co','sb_publishable_EOu9Iteyr3zDCkWOMGzSUA_-6SM04ZM',{auth:{storage:sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-const APP='mon-univers-agenda',OWNER_ORIGINS=['https://mon-univers.rodolphetorrestirado.com','https://www.mon-univers.rodolphetorrestirado.com'];
+const APP='mon-univers-agenda',OWNER_ORIGINS=['https://univers.rodolphetorrestirado.com','https://www.univers.rodolphetorrestirado.com'];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user=null,agendas=[],centralBirthdays=[],externalCalendarEvents=[],calendarAuthorizationRequired=[],activeId='all',busy=false,autoSaveTimer=null,autoSavePromise=null,autoSaveDirty=false,autoSaveRevision=0,autoSaveLastError='';
 window.addEventListener('message',event=>{
@@ -682,7 +682,7 @@ async function getUser(){
  }
  if(!session?.user){
   if(window.parent===window){
-   location.replace('https://mon-univers.rodolphetorrestirado.com/agenda-sso.html');
+   location.replace('https://univers.rodolphetorrestirado.com/agenda-sso.html');
    return null;
   }
   throw new Error('La session centrale Mon Univers est indisponible.');
