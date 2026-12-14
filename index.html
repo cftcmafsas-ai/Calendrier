@@ -682,7 +682,7 @@ async function getUser(){
  }
  if(!session?.user){
   if(window.parent===window){
-   location.replace('https://www.univers.rodolphetorrestirado.com/agenda-sso.html');
+   location.replace('https://mon-univers.rodolphetorrestirado.com/agenda-sso.html');
    return null;
   }
   throw new Error('La session centrale Mon Univers est indisponible.');
